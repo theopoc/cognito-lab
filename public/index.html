@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Floci Cognito Demo</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="panel">
+        <p class="eyebrow">AWS Cognito local via Floci</p>
+        <h1>Login, JWT, API protegee</h1>
+
+        <form id="login-form" class="form">
+          <label>
+            Email
+            <input id="username" name="username" autocomplete="username" value="alice@example.com" />
+          </label>
+          <label>
+            Password
+            <input id="password" name="password" type="password" autocomplete="current-password" value="Perm1234!" />
+          </label>
+          <button type="submit">Login Cognito</button>
+        </form>
+
+        <div class="actions">
+          <button id="call-api" type="button">Call protected API</button>
+          <button id="clear" type="button" class="secondary">Clear tokens</button>
+        </div>
+
+        <p id="status" class="status">Pret.</p>
+      </section>
+
+      <section class="grid">
+        <article>
+          <h2>Config</h2>
+          <pre id="config">{}</pre>
+        </article>
+        <article>
+          <h2>ID token payload</h2>
+          <pre id="id-token">{}</pre>
+        </article>
+        <article>
+          <h2>Access token payload</h2>
+          <pre id="access-token">{}</pre>
+        </article>
+        <article>
+          <h2>Protected API response</h2>
+          <pre id="api-response">{}</pre>
+        </article>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+.git/
+.claude/
+node_modules/
+npm-debug.log*
+.env
+.cognito-demo.json
+auth.json
+.DS_Store

@@ -1,0 +1,10 @@
+node_modules/
+.claude/
+.ansible/
+.env
+.cognito-demo.json
+auth.json
+npm-debug.log*
+.DS_Store
+infra/.terraform/
+infra/terraform.tfstate*

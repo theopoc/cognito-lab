@@ -1,0 +1,44 @@
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: floci-cognito-demo
+    ports:
+      - "4566:4566"
+
+  terraform:
+    image: hashicorp/terraform:1.14.3
+    working_dir: /infra
+    entrypoint: ["sh"]
+    command: ["./apply.sh"]
+    depends_on:
+      floci:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      TF_VAR_aws_endpoint_url: http://floci:4566
+      TF_VAR_cognito_issuer_base_url: http://localhost:4566
+      TF_VAR_aws_region: us-east-1
+      TF_VAR_ssm_parameter_prefix: /floci-cognito-demo
+    volumes:
+      - ./infra:/infra
+      - terraform_state:/terraform-state
+    restart: "no"
+
+  app:
+    build: .
+    depends_on:
+      terraform:
+        condition: service_completed_successfully
+    environment:
+      AWS_ENDPOINT_URL: http://floci:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      SSM_PARAMETER_PREFIX: /floci-cognito-demo
+      APP_PORT: 3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  terraform_state:

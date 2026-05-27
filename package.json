@@ -1,0 +1,16 @@
+{
+  "name": "floci-cognito-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/start.js",
+    "check": "node --check src/start.js && node --check src/server.js && node --check public/app.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.826.0",
+    "@aws-sdk/client-ssm": "^3.1055.0",
+    "express": "^5.1.0",
+    "jose": "^6.0.11"
+  }
+}
