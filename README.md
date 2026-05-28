@@ -1,67 +1,76 @@
 # Floci Cognito Demo
 
-Demo locale pour comprendre AWS Cognito avec Floci, Terraform et une petite application web.
+Local AWS Cognito lab with Floci, Terraform, SSM Parameter Store, and Express.
 
-Objectif: créer un User Pool, créer un App Client, créer un utilisateur, faire un login, décoder les JWT, puis appeler une API protégée qui vérifie le token via JWKS.
+This repository is built for learning Cognito by doing. It provisions a local User Pool and App Client, lets the application sign up and confirm users, logs in with Cognito, decodes JWTs in the browser, and calls a protected API that verifies access tokens through JWKS.
 
-## Exécution de la demo
+## What You Will Learn
 
-### Pré-requis
+- What a Cognito User Pool and App Client are.
+- How an application signs up a user, confirms the account, and gets ID, access, and refresh tokens.
+- How an API validates a Cognito access token.
+- How Terraform can provision identity infrastructure before the app starts.
+- How SSM Parameter Store can pass runtime configuration to the app without a generated config file.
+
+## Quick Start
+
+### Prerequisites
 
 ```bash
 docker --version
 ```
 
-### Démarrage rapide
+### Run the Demo
 
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
-Cette commande démarre trois services:
+This starts three services:
 
-- `floci`: émulateur AWS local exposé sur `localhost:4566`.
-- `terraform`: provisionne Cognito dans Floci avec le code du dossier `infra/`.
-- `app`: charge sa configuration depuis SSM Parameter Store, puis expose l'application web sur `localhost:3000`.
+- `floci`: local AWS-compatible emulator exposed on `localhost:4566`.
+- `terraform`: provisions Cognito resources in Floci from `infra/`.
+- `app`: loads runtime configuration from SSM Parameter Store, then serves the web app on `localhost:3000`.
 
-Ouvrir ensuite:
+Open:
 
 ```text
 http://localhost:3000
 ```
 
-Utilisateur de test:
+Create an account in the web app, confirm it with the local Floci code, then sign in:
 
 ```text
-alice@example.com
-Perm1234!
+devops@example.com
+Pass1234!
+123456
 ```
 
-Vérifier que les conteneurs tournent:
+Check that the app is healthy:
 
 ```bash
 docker compose ps
 curl -s http://localhost:3000/health
 ```
 
-### Exécution Terraform pas à pas
+## Step-by-Step Run
 
-Si tu veux voir clairement la phase infra avant le lancement de l'app:
+Use this flow when you want to see the infrastructure phase before the app starts:
 
 ```bash
 docker compose down -v
 docker compose up -d floci
 docker compose up terraform
-docker compose up --build app
+docker compose up -d --build app
 ```
 
-Voir les logs et outputs Terraform:
+Inspect Terraform logs and outputs:
 
 ```bash
 docker compose logs terraform
 ```
 
-Les outputs attendus ressemblent à:
+Expected Terraform outputs look like this:
 
 ```text
 issuer = "http://localhost:4566/us-east-1_xxxxxxxx"
@@ -70,7 +79,7 @@ user_pool_client_id = "xxxxxxxxxxxxxxxxxxxxxxxxxx"
 user_pool_id = "us-east-1_xxxxxxxx"
 ```
 
-Terraform publie aussi la configuration runtime dans SSM Parameter Store:
+Terraform also publishes runtime configuration to SSM Parameter Store:
 
 ```text
 /floci-cognito-demo/aws_endpoint_url
@@ -78,19 +87,31 @@ Terraform publie aussi la configuration runtime dans SSM Parameter Store:
 /floci-cognito-demo/cognito_client_id
 /floci-cognito-demo/cognito_issuer_base_url
 /floci-cognito-demo/cognito_user_pool_id
-/floci-cognito-demo/demo_username
 ```
 
-L'application reçoit seulement `SSM_PARAMETER_PREFIX=/floci-cognito-demo` au démarrage. Elle lit les paramètres SSM, puis les injecte dans `process.env` avant de lancer le serveur Express.
+The app receives only `SSM_PARAMETER_PREFIX=/floci-cognito-demo` at startup. `src/start.js` reads those SSM parameters and maps them into environment variables before loading the Express server.
 
-### Vérification API
+## API Verification
 
-Tester le login et l'API protégée sans navigateur:
+Sign up, confirm, log in, and call the protected API without using the browser:
 
 ```bash
+EMAIL="devops-$(date +%s)@example.com"
+PASSWORD="Pass1234!"
+
+curl -s -X POST http://localhost:3000/api/signup \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
+  | jq
+
+curl -s -X POST http://localhost:3000/api/confirm-signup \
+  -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"code\":\"123456\"}" \
+  | jq
+
 TOKEN=$(curl -s -X POST http://localhost:3000/api/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"alice@example.com","password":"Perm1234!"}' \
+  -d "{\"username\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
   | jq -r '.AccessToken')
 
 curl -s http://localhost:3000/api/me \
@@ -98,7 +119,7 @@ curl -s http://localhost:3000/api/me \
   | jq
 ```
 
-Le résultat attendu contient:
+Expected response:
 
 ```json
 {
@@ -106,158 +127,219 @@ Le résultat attendu contient:
 }
 ```
 
-### Reset complet
+## Reset
 
-Supprimer les conteneurs, le state Terraform local et les paramètres SSM stockés dans Floci:
+Remove containers, the local Terraform state volume, and Floci's in-memory SSM parameters:
 
 ```bash
 docker compose down -v
-docker compose up --build
+docker compose up -d --build
 ```
 
-`-v` supprime le volume Docker qui contient le state Terraform local. Le redémarrage de Floci remet aussi le Parameter Store local à zéro.
+`-v` removes the Docker volume that stores local Terraform state. Restarting Floci also resets the local Parameter Store data.
 
-## Explication
+## Architecture
 
-### Concepts Cognito
-
-- User Pool: annuaire utilisateurs Cognito. Il contient les comptes, attributs, mots de passe, groupes et règles d'authentification.
-- App Client: client applicatif autorisé à demander des tokens au User Pool.
-- ID token: token JWT qui décrit l'identité de l'utilisateur. Il sert surtout côté interface.
-- Access token: token JWT envoyé aux APIs. Il sert à autoriser les appels.
-- Refresh token: token utilisé pour renouveler une session.
-- JWKS: endpoint qui expose les clés publiques utilisées pour vérifier la signature des JWT.
-
-### Flow
+### Sign-Up and Sign-In Flow
 
 ```mermaid
 sequenceDiagram
-    participant Browser as Navigateur
-    participant App as Express App
-    participant Cognito as Floci Cognito
-    participant API as API protegee
-    participant JWKS as JWKS
+    actor User as Final user
+    participant Browser as Web app UI
+    participant App as Express backend
+    participant Cognito as Cognito / Floci
 
-    Browser->>App: POST /api/login username/password
+    User->>Browser: Enter email + password
+    Browser->>App: POST /api/signup
+    App->>Cognito: SignUp(ClientId, Username, Password, email)
+    Cognito-->>App: UserSub + CodeDeliveryDetails + UserConfirmed=false
+    App-->>Browser: Signup pending confirmation
+    Browser-->>User: Ask for confirmation code
+
+    User->>Browser: Enter code 123456
+    Browser->>App: POST /api/confirm-signup
+    App->>Cognito: ConfirmSignUp(ClientId, Username, ConfirmationCode)
+    Cognito-->>App: Confirmation OK
+    App-->>Browser: Account confirmed
+    Browser-->>User: Ask user to sign in
+
+    User->>Browser: Enter email + password
+    Browser->>App: POST /api/login
     App->>Cognito: InitiateAuth USER_PASSWORD_AUTH
-    Cognito-->>App: ID token + Access token + Refresh token
+    Cognito-->>App: ID token + access token + refresh token
     App-->>Browser: Tokens
-    Browser->>Browser: Decode JWT payload
-    Browser->>API: GET /api/me Bearer access_token
-    API->>JWKS: GET jwks.json
-    JWKS-->>API: Public keys
-    API->>API: Verify signature + issuer + client_id + expiration
-    API-->>Browser: Claims ou 401
+    Browser->>Browser: Store tokens in localStorage for demo
 ```
 
-### Rôle de Terraform
+With Floci, the local confirmation code is `123456`. With real AWS Cognito, Cognito sends the confirmation code by email or SMS.
 
-Le service `terraform` applique le code dans `infra/` et crée:
+### Protected API Flow
 
-- `aws_cognito_user_pool.this`: le User Pool.
-- `aws_cognito_user_pool_client.web`: l'App Client.
-- `aws_cognito_user.demo`: l'utilisateur `alice@example.com`.
-- `aws_ssm_parameter.app_config`: les paramètres consommés par l'application.
+```mermaid
+sequenceDiagram
+    actor User as Final user
+    participant Browser as Web app UI
+    participant App as Express backend
+    participant Cognito as Cognito JWKS
 
-Le backend Terraform est local et stocké dans le volume Docker `terraform_state`. Ce choix garde le lab plug and play. Dans un vrai contexte d'équipe, on utiliserait plutôt un backend distant avec verrouillage, par exemple S3 backend, HCP Terraform ou équivalent.
+    User->>Browser: Click "Call protected API"
+    Browser->>App: GET /api/me with Bearer access_token
+    App->>Cognito: Fetch JWKS public keys
+    Cognito-->>App: Public signing keys
+    App->>App: Verify token signature + issuer + client_id + token_use
+    App-->>Browser: Authorized response + claims
+    Browser-->>User: Show API response
+```
 
-### Rôle de SSM Parameter Store
+## Cognito Concepts
 
-SSM Parameter Store remplace le fichier JSON local. C'est plus proche d'un setup entreprise:
+- **User Pool**: Cognito user directory. It stores users, attributes, passwords, groups, and authentication policy.
+- **App Client**: Application identity allowed to request tokens from the User Pool.
+- **ID token**: JWT that describes the signed-in user. It is mainly useful for the frontend.
+- **Access token**: JWT sent to APIs. APIs validate it before authorizing requests.
+- **Refresh token**: Token used to renew a session.
+- **JWKS**: Endpoint exposing the public keys used to verify JWT signatures.
 
-- Terraform publie les valeurs runtime dans Parameter Store.
-- L'application ne connaît qu'un préfixe SSM.
-- Au démarrage, elle lit les paramètres et les transforme en variables d'environnement pour le process Node.
+## Terraform Role
 
-Dans ce lab, les paramètres SSM sont stockés dans Floci. Sur AWS réel, l'application aurait besoin d'un rôle IAM avec accès en lecture au préfixe SSM utilisé.
+The `terraform` service applies `infra/` and creates:
 
-### Particularité Floci et Docker
+- `aws_cognito_user_pool.this`: Cognito User Pool.
+- `aws_cognito_user_pool_client.web`: app client used by the web app.
+- `aws_ssm_parameter.app_config`: runtime parameters consumed by the app.
 
-Dans Docker, l'application parle à Floci via:
+Terraform does not create application users. Users are created by the app through Cognito `SignUp`, then confirmed with `ConfirmSignUp`.
+
+Terraform uses a local backend stored in the Docker volume `terraform_state`. This keeps the lab plug and play. In a real team setup, use remote state with locking, such as an S3 backend, HCP Terraform, or an equivalent platform.
+
+## SSM Parameter Store Role
+
+SSM Parameter Store replaces a generated JSON config file and is closer to a real deployment pattern:
+
+- Terraform publishes runtime values to Parameter Store.
+- The app only knows the SSM prefix.
+- At startup, the app reads parameters and turns them into environment variables.
+
+In this lab, SSM parameters live inside Floci. On real AWS, the app would need an IAM role with read access to the selected SSM prefix.
+
+## Floci and Docker Networking
+
+Inside Docker, the app reaches Floci at:
 
 ```text
 http://floci:4566
 ```
 
-Mais les tokens émis par Floci contiennent un issuer de ce type:
+Floci tokens use an issuer shaped like:
 
 ```text
 http://localhost:4566/<pool-id>
 ```
 
-Le serveur Express gère cette différence avec deux valeurs:
+The app handles that split with two values:
 
-- `AWS_ENDPOINT_URL`: endpoint interne utilisé pour appeler Floci depuis Docker.
-- `COGNITO_ISSUER_BASE_URL`: issuer attendu dans les JWT.
+- `AWS_ENDPOINT_URL`: internal endpoint used from Docker to call Floci.
+- `COGNITO_ISSUER_BASE_URL`: issuer expected in JWTs.
 
-Ces valeurs sont créées par Terraform dans SSM, puis chargées par `src/start.js`.
+Terraform writes both values to SSM, and `src/start.js` loads them before the server starts.
 
-### Limites du lab
+## Project Structure
 
-Floci aide à apprendre et tester localement. Pour se rapprocher davantage d'AWS réel, il faudra refaire le même lab sur AWS avec:
-
-- Hosted UI.
-- Domaine Cognito.
-- MFA.
-- Emails/SMS réels.
-- Federation OIDC/SAML.
-- Triggers Lambda.
-
-Avec Floci `1.5.19`, le provider AWS reçoit un readback incomplet sur `explicit_auth_flows`, ce qui provoque une erreur Terraform `Provider produced inconsistent result after apply`. Le lab omet donc cet attribut, et Floci accepte quand même `USER_PASSWORD_AUTH`.
-
-Le mot de passe demo est volontairement dans Terraform pour rendre le lab plug and play. En entreprise, il faut éviter de gérer des mots de passe utilisateurs dans Terraform: ils finissent dans le state.
-
-## FAQ
-
-### Qui crée Cognito en entreprise ?
-
-En entreprise, l'application ne crée presque jamais son User Pool ou son App Client au démarrage.
-
-Pattern habituel:
-
-- Terraform/OpenTofu, CloudFormation/CDK, Pulumi ou une plateforme interne crée Cognito.
-- CI/CD applique l'infra avant le déploiement applicatif.
-- L'application reçoit `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, issuer et JWKS URL via variables, secrets, config map ou parameter store.
-- L'application fait le login, vérifie les tokens et appelle les APIs. Elle ne provisionne pas son identity provider.
-
-Ce repo suit ce modèle: `terraform` provisionne Cognito, puis `app` consomme la configuration générée.
-
-## Fichiers
-
-- `infra/`: code Terraform qui crée User Pool, App Client, utilisateur demo et paramètres SSM runtime.
-- `src/start.js`: charge la configuration depuis SSM et initialise les variables d'environnement.
-- `src/server.js`: serveur Express, login Cognito, vérification JWT.
-- `public/app.js`: UI demo, décodage des tokens, appel API protégée.
-- `Dockerfile`: image Node pour l'application web.
-- `docker-compose.yml`: orchestration Floci, Terraform, app web.
-
-## Commandes utiles
-
-Lister les User Pools:
-
-```bash
-aws cognito-idp list-user-pools --max-results 20 --endpoint-url http://localhost:4566
+```text
+infra/
+  apply.sh
+  backend.tf
+  main.tf
+  outputs.tf
+  providers.tf
+  variables.tf
+  versions.tf
+public/
+  app.js
+  index.html
+  styles.css
+scripts/
+src/
+  server.js
+  start.js
+.dockerignore
+.env.example
+.gitignore
+Dockerfile
+docker-compose.yml
+package-lock.json
+package.json
+README.md
 ```
 
-Voir la configuration exposée par l'app:
+## Documentation
+
+| Resource | Description |
+| --- | --- |
+| [`infra/`](infra/) | Terraform code that creates the User Pool, App Client, and SSM parameters. |
+| [`src/start.js`](src/start.js) | Startup loader that reads SSM parameters and maps them to environment variables. |
+| [`src/server.js`](src/server.js) | Express server, Cognito login endpoint, and JWT verification middleware. |
+| [`public/app.js`](public/app.js) | Browser demo that logs in, decodes tokens, and calls the protected API. |
+| [`docker-compose.yml`](docker-compose.yml) | Local orchestration for Floci, Terraform, and the web app. |
+
+## Useful Commands
+
+List User Pools:
+
+```bash
+aws cognito-idp list-user-pools \
+  --max-results 20 \
+  --endpoint-url http://localhost:4566
+```
+
+Read app configuration exposed by Express:
 
 ```bash
 curl -s http://localhost:3000/api/config | jq
 ```
 
-Lister les paramètres SSM:
+List SSM parameters:
 
 ```bash
-aws ssm get-parameters-by-path \
+AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws ssm get-parameters-by-path \
   --path /floci-cognito-demo \
   --endpoint-url http://localhost:4566
 ```
 
-Décoder un access token côté shell:
+Decode an access token payload from the shell:
 
 ```bash
-TOKEN=<access-token>
-PAYLOAD=$(echo "$TOKEN" | cut -d. -f2)
+PAYLOAD=$(printf '%s' "$TOKEN" | cut -d. -f2)
 PADDED=$(printf '%s' "$PAYLOAD" | awk '{l=length($0)%4; if(l==2)$0=$0"=="; else if(l==3)$0=$0"="; gsub(/-/,"+"); gsub(/_/,"/"); print}')
-echo "$PADDED" | base64 -d | jq
+printf '%s' "$PADDED" | base64 -d | jq
 ```
+
+## Limitations
+
+Floci is useful for local learning, but it is not a full replacement for AWS Cognito. To get closer to production behavior, repeat the same lab on AWS with:
+
+- Hosted UI.
+- Cognito domain.
+- MFA.
+- Real email and SMS delivery.
+- OIDC/SAML federation.
+- Lambda triggers.
+
+With Floci `1.5.19`, the AWS provider can receive incomplete readback for `explicit_auth_flows`, which causes `Provider produced inconsistent result after apply`. This lab omits that Terraform attribute, and Floci still accepts `USER_PASSWORD_AUTH`.
+
+The confirmation code is intentionally deterministic in Floci: use `123456` for this local lab. In real AWS Cognito, the confirmation code is delivered by email or SMS.
+
+## FAQ
+
+### Who creates Cognito in a real company?
+
+In a real company, the application almost never creates its own User Pool or App Client at startup.
+
+Common pattern:
+
+- Terraform/OpenTofu, CloudFormation/CDK, Pulumi, or an internal platform provisions Cognito.
+- CI/CD applies infrastructure before deploying the app.
+- The app receives `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, issuer, and JWKS configuration through environment variables, secrets, config maps, or Parameter Store.
+- The app logs users in, validates tokens, and calls APIs. It does not provision the identity provider.
+
+This repository follows that model: Terraform provisions Cognito, then the app consumes the generated configuration and manages user signup at runtime.

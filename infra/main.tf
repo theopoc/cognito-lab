@@ -4,10 +4,6 @@ resource "aws_cognito_user_pool" "this" {
   auto_verified_attributes = ["email"]
   username_attributes      = ["email"]
 
-  admin_create_user_config {
-    allow_admin_create_user_only = true
-  }
-
   password_policy {
     minimum_length                   = 8
     require_lowercase                = true
@@ -23,19 +19,6 @@ resource "aws_cognito_user_pool_client" "web" {
   user_pool_id = aws_cognito_user_pool.this.id
 }
 
-resource "aws_cognito_user" "demo" {
-  user_pool_id = aws_cognito_user_pool.this.id
-  username     = var.demo_username
-  password     = var.demo_password
-
-  attributes = {
-    email          = var.demo_username
-    email_verified = "true"
-  }
-
-  message_action = "SUPPRESS"
-}
-
 locals {
   ssm_parameters = {
     aws_endpoint_url        = var.aws_endpoint_url
@@ -43,7 +26,6 @@ locals {
     aws_region              = var.aws_region
     cognito_user_pool_id    = aws_cognito_user_pool.this.id
     cognito_client_id       = aws_cognito_user_pool_client.web.id
-    demo_username           = var.demo_username
   }
 }
 

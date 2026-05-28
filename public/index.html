@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,26 +10,56 @@
     <main class="shell">
       <section class="panel">
         <p class="eyebrow">AWS Cognito local via Floci</p>
-        <h1>Login, JWT, API protegee</h1>
+        <h1>Sign up, sign in, call a protected API</h1>
 
-        <form id="login-form" class="form">
-          <label>
-            Email
-            <input id="username" name="username" autocomplete="username" value="alice@example.com" />
-          </label>
-          <label>
-            Password
-            <input id="password" name="password" type="password" autocomplete="current-password" value="Perm1234!" />
-          </label>
-          <button type="submit">Login Cognito</button>
-        </form>
+        <div class="auth-grid">
+          <form id="signup-form" class="form">
+            <h2>1. Sign up</h2>
+            <label>
+              Email
+              <input id="signup-email" name="email" autocomplete="email" value="devops@example.com" />
+            </label>
+            <label>
+              Password
+              <input id="signup-password" name="password" type="password" autocomplete="new-password" value="Pass1234!" />
+            </label>
+            <button type="submit">Create account</button>
+          </form>
+
+          <form id="confirm-form" class="form">
+            <h2>2. Confirm</h2>
+            <label>
+              Email
+              <input id="confirm-email" name="email" autocomplete="email" value="devops@example.com" />
+            </label>
+            <label>
+              Code
+              <input id="confirm-code" name="code" inputmode="numeric" value="123456" />
+            </label>
+            <button type="submit">Confirm account</button>
+            <p class="hint">Floci local code: <code>123456</code></p>
+          </form>
+
+          <form id="login-form" class="form">
+            <h2>3. Sign in</h2>
+            <label>
+              Email
+              <input id="login-email" name="username" autocomplete="username" value="devops@example.com" />
+            </label>
+            <label>
+              Password
+              <input id="login-password" name="password" type="password" autocomplete="current-password" value="Pass1234!" />
+            </label>
+            <button type="submit">Sign in</button>
+          </form>
+        </div>
 
         <div class="actions">
           <button id="call-api" type="button">Call protected API</button>
           <button id="clear" type="button" class="secondary">Clear tokens</button>
         </div>
 
-        <p id="status" class="status">Pret.</p>
+        <p id="status" class="status">Ready.</p>
       </section>
 
       <section class="grid">

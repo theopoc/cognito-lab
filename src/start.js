@@ -10,7 +10,6 @@ const envByParameterKey = {
   cognito_client_id: "COGNITO_CLIENT_ID",
   cognito_issuer_base_url: "COGNITO_ISSUER_BASE_URL",
   cognito_user_pool_id: "COGNITO_USER_POOL_ID",
-  demo_username: "DEMO_USERNAME",
 };
 
 const ssm = new SSMClient({

@@ -58,12 +58,18 @@ h2 {
   font-size: 1rem;
 }
 
-.form {
+.auth-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  align-items: end;
   margin-top: 24px;
+}
+
+.form {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
 }
 
 label {
@@ -95,6 +101,12 @@ button {
 
 button.secondary {
   background: #4b5563;
+}
+
+.hint {
+  margin: 0;
+  color: #5b6472;
+  font-size: 0.85rem;
 }
 
 .actions {
@@ -135,7 +147,7 @@ pre {
 }
 
 @media (max-width: 760px) {
-  .form,
+  .auth-grid,
   .grid {
     grid-template-columns: 1fr;
   }

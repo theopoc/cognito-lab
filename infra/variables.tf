@@ -28,19 +28,6 @@ variable "user_pool_client_name" {
   default     = "devops-cognito-demo-web"
 }
 
-variable "demo_username" {
-  description = "Demo user email and username."
-  type        = string
-  default     = "alice@example.com"
-}
-
-variable "demo_password" {
-  description = "Demo user permanent password. Demo-only secret stored in local Terraform state."
-  type        = string
-  default     = "Perm1234!"
-  sensitive   = true
-}
-
 variable "ssm_parameter_prefix" {
   description = "SSM Parameter Store prefix where Terraform publishes runtime config for the web app."
   type        = string

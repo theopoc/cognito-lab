@@ -5,9 +5,15 @@ const state = {
 };
 
 const elements = {
-  form: document.querySelector("#login-form"),
-  username: document.querySelector("#username"),
-  password: document.querySelector("#password"),
+  signupForm: document.querySelector("#signup-form"),
+  signupEmail: document.querySelector("#signup-email"),
+  signupPassword: document.querySelector("#signup-password"),
+  confirmForm: document.querySelector("#confirm-form"),
+  confirmEmail: document.querySelector("#confirm-email"),
+  confirmCode: document.querySelector("#confirm-code"),
+  loginForm: document.querySelector("#login-form"),
+  loginEmail: document.querySelector("#login-email"),
+  loginPassword: document.querySelector("#login-password"),
   status: document.querySelector("#status"),
   callApi: document.querySelector("#call-api"),
   clear: document.querySelector("#clear"),
@@ -43,22 +49,74 @@ async function loadConfig() {
   writeJson(elements.config, await response.json());
 }
 
-elements.form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  elements.status.textContent = "Login en cours...";
+function writeStatusFromError(prefix, body) {
+  elements.status.textContent = `${prefix}: ${body.error ?? "Error"}${body.message ? `: ${body.message}` : ""}`;
+}
 
-  const response = await fetch("/api/login", {
+elements.signupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  elements.status.textContent = "Creating account...";
+
+  const response = await fetch("/api/signup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      username: elements.username.value,
-      password: elements.password.value,
+      email: elements.signupEmail.value,
+      password: elements.signupPassword.value,
     }),
   });
 
   const body = await response.json();
   if (!response.ok) {
-    elements.status.textContent = `${body.error}: ${body.message}`;
+    writeStatusFromError("Signup failed", body);
+    return;
+  }
+
+  elements.confirmEmail.value = elements.signupEmail.value;
+  elements.loginEmail.value = elements.signupEmail.value;
+  elements.loginPassword.value = elements.signupPassword.value;
+  elements.status.textContent = "Account created. Confirm with Floci code 123456.";
+});
+
+elements.confirmForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  elements.status.textContent = "Confirming account...";
+
+  const response = await fetch("/api/confirm-signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: elements.confirmEmail.value,
+      code: elements.confirmCode.value,
+    }),
+  });
+
+  const body = await response.json();
+  if (!response.ok) {
+    writeStatusFromError("Confirmation failed", body);
+    return;
+  }
+
+  elements.loginEmail.value = elements.confirmEmail.value;
+  elements.status.textContent = "Account confirmed. Sign in with your email and password.";
+});
+
+elements.loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  elements.status.textContent = "Signing in...";
+
+  const response = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: elements.loginEmail.value,
+      password: elements.loginPassword.value,
+    }),
+  });
+
+  const body = await response.json();
+  if (!response.ok) {
+    writeStatusFromError("Signin failed", body);
     return;
   }
 
@@ -70,12 +128,12 @@ elements.form.addEventListener("submit", async (event) => {
   localStorage.setItem("accessToken", state.accessToken);
   localStorage.setItem("refreshToken", state.refreshToken);
 
-  elements.status.textContent = "Login OK. Tokens stockes dans localStorage pour demo.";
+  elements.status.textContent = "Signin OK. Tokens stored in localStorage for this demo.";
   renderTokens();
 });
 
 elements.callApi.addEventListener("click", async () => {
-  elements.status.textContent = "Appel API protegee...";
+  elements.status.textContent = "Calling protected API...";
 
   const response = await fetch("/api/me", {
     headers: {
@@ -85,7 +143,7 @@ elements.callApi.addEventListener("click", async () => {
 
   const body = await response.json();
   writeJson(elements.apiResponse, body);
-  elements.status.textContent = response.ok ? "API autorisee." : "API refusee.";
+  elements.status.textContent = response.ok ? "API authorized." : "API rejected.";
 });
 
 elements.clear.addEventListener("click", () => {
@@ -95,7 +153,7 @@ elements.clear.addEventListener("click", () => {
   localStorage.clear();
   renderTokens();
   writeJson(elements.apiResponse, {});
-  elements.status.textContent = "Tokens effaces.";
+  elements.status.textContent = "Tokens cleared.";
 });
 
 loadConfig();
